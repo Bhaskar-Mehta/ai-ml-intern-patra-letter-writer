@@ -61,11 +61,8 @@ requirements.txt
 
 ## Screenshots
 
-
-## Screenshots
-
-
-## Screenshots
+### 1. English Letter Generation
+![English Letter](docs/screenshots/app-1.webp)
 
 ### 1. English Letter Generation
 ![English Letter](docs/screenshots/app-1.webp)
