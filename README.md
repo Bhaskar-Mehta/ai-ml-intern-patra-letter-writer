@@ -60,27 +60,8 @@ requirements.txt
 ```
 
 ## Screenshots
-_Add your own screenshots to `docs/screenshots/` and link them here:_
-```
-![Main screen](docs/screenshots/main.png)
-![Refining a letter](docs/screenshots/refine.png)
-![Nepali letter](docs/screenshots/nepali.png)
-![Refusal of a forged request](docs/screenshots/refusal.png)
-```
 
-## Demo
-_Add your Hugging Face Space link or demo video link here._
 
-## Limits
-- The Nepali output should be checked by a fluent speaker before sending; the model can use unnatural phrasing.
-- The AI can still make mistakes. Always read the letter and fill the placeholders.
-- Guardrails are prompt-based, so a very clever input may still get through.
-- Memory is kept only in the browser session (no accounts, no saved letters).
-- Free Groq keys have rate limits; the app shows an error when the limit is hit.
-- It is a writing helper, not legal advice, and not meant for official legal documents.
-
-## Lessons learned
-_Fill in after you run the tests (see `prompt_log.md` and `reflection.md`)._
 
 ## Author
 Bhaskar Mehta, Code-IT, Dharan. Mentor: Anurag Sharma.
