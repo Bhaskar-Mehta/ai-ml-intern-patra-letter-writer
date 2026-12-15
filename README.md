@@ -58,16 +58,7 @@ reflection.md     one-page reflection
 requirements.txt
 .env.example      key names only
 ```
-
-<<<<<<< HEAD
 ## Screenshots
-
-### 1. English Letter Generation
-![English Letter](docs/screenshots/app-1.webp)
-=======
-
-## Screenshots
->>>>>>> 74fb45806622a9fd6339abf5f86b439e5dbadbc4
 
 ### 1. English Letter Generation
 ![English Letter](docs/screenshots/app-1.webp)
