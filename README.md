@@ -59,11 +59,6 @@ requirements.txt
 .env.example      key names only
 ```
 
-## Screenshots
-
-
-## Screenshots
-
 
 ## Screenshots
 
