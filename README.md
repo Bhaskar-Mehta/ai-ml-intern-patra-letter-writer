@@ -61,7 +61,11 @@ requirements.txt
 
 ## Screenshots
 
+![Screenshot 1](docs/screenshots/app-1.png)
 
+![Screenshot 2](docs/screenshots/app-2.png)
+
+![Screenshot 3](docs/screenshots/app-3.png)
 
 ## Author
 Bhaskar Mehta, Code-IT, Dharan. Mentor: Anurag Sharma.
