@@ -61,11 +61,18 @@ requirements.txt
 
 ## Screenshots
 
-![Overview: English leave letter](docs/screenshots/app-1.png)
 
-![Same letter in Nepali](docs/screenshots/app-2.png)
+## Screenshots
 
-![Empty form](docs/screenshots/app-3.png)
+### English Letter Generation
+![Overview: English leave letter](docs/screenshots/app-1.webp)
+
+### Nepali Letter Generation
+![Same letter in Nepali](docs/screenshots/app-2.webp)
+
+### Empty Application Form
+![Empty form](docs/screenshots/app-3.webp)
+
 
 ## Author
 Bhaskar Mehta, Code-IT, Dharan. Mentor: Anurag Sharma.
