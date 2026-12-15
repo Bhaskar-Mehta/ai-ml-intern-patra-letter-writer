@@ -64,14 +64,17 @@ requirements.txt
 
 ## Screenshots
 
-### English Letter Generation
-![Overview: English leave letter](docs/screenshots/app-1.webp)
 
-### Nepali Letter Generation
-![Same letter in Nepali](docs/screenshots/app-2.webp)
+## Screenshots
 
-### Empty Application Form
-![Empty form](docs/screenshots/app-3.webp)
+### 1. English Letter Generation
+![English Letter](docs/screenshots/app-1.webp)
+
+### 2. Nepali Letter Generation
+![Nepali Letter](docs/screenshots/app-2.webp)
+
+### 3. Empty Application Form
+![Empty Form](docs/screenshots/app-3.webp)
 
 
 ## Author
