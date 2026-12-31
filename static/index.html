@@ -12,6 +12,8 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Latin:wght@400..800&family=Martel:wght@400;700&family=Mukta:wght@400;600;700&display=swap">
 <link rel="stylesheet" href="/static/style.css">
 <link rel="stylesheet" href="/static/scene.css">
+<link rel="stylesheet" href="/static/tools.css">
+<link rel="manifest" href="/static/manifest.webmanifest">
 </head>
 <body data-view="home">
 <canvas id="scene" aria-hidden="true"></canvas>
@@ -22,6 +24,7 @@
   <button type="button" class="pill brand" id="go-home" aria-label="Patra, start page"><svg viewBox="-10 -642 1085 642" aria-hidden="true"><use href="#patra"/></svg>Patra</button>
   <div class="nav-right">
     <button type="button" class="pill round" id="motion" aria-label="Pause motion" title="Pause motion"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="pause" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/><path class="play" d="M8 5l11 7-11 7z"/></svg></button>
+    <button type="button" class="pill" id="install" hidden>Install app</button>
     <button type="button" class="pill" id="open-saved">My letters <span id="saved-count"></span></button>
   </div>
 </header>
@@ -49,10 +52,21 @@
           <div class="step">
             <div class="label-row">
               <label for="details">What is it about?</label>
-              <button type="button" class="link" id="example">Show an example</button>
+              <span class="row-tools">
+                <button type="button" class="link" id="speak" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg>Speak</button>
+                <button type="button" class="link" id="example">Example</button>
+              </span>
             </div>
             <p class="hint" id="details-hint"></p>
             <textarea id="details" rows="8" maxlength="2000" aria-describedby="details-hint details-count" required></textarea>
+            <div class="ear" id="ear" hidden>
+              <span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+              <span role="status">Listening</span>
+              <div class="segments">
+                <label><input type="radio" name="speak-in" value="en" checked><span>English</span></label>
+                <label><input type="radio" name="speak-in" value="ne"><span lang="ne">नेपाली</span></label>
+              </div>
+            </div>
             <p class="hint count" id="details-count"></p>
           </div>
 
@@ -119,6 +133,11 @@
           <ul id="fill-notes"></ul>
           <button type="submit" class="primary" id="fill-apply">Put these in the letter</button>
         </form>
+        <div class="segments three tabs" role="radiogroup" aria-label="Letter tools">
+          <label><input type="radio" name="tool" value="change" checked><span>Change</span></label>
+          <label><input type="radio" name="tool" value="check"><span>Check</span></label>
+          <label><input type="radio" name="tool" value="design"><span>Design</span></label>
+        </div>
         <form id="change">
           <h2><label for="instruction">Change something</label></h2>
           <div class="quick" id="quick"></div>
@@ -126,6 +145,30 @@
           <p class="error" id="change-error" role="alert" hidden></p>
           <button type="submit" class="primary" id="change-apply">Change it</button>
         </form>
+        <section id="check" aria-label="Check the letter" hidden>
+          <div class="score">
+            <div class="ring" id="ring"><svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="35"/><circle cx="40" cy="40" r="35" pathLength="1"/></svg><span id="check-count"></span></div>
+            <h2 id="check-title"></h2>
+          </div>
+          <ul id="check-list"></ul>
+          <button type="button" class="primary" id="ai-check">Ask AI for suggestions</button>
+          <p class="error" id="check-error" role="alert" hidden></p>
+          <ul id="ai-tips" aria-live="polite"></ul>
+        </section>
+        <section id="design" aria-label="Design of the letter" hidden>
+          <h2>Letter design</h2>
+          <div class="designs">
+            <label><input type="radio" name="design" value="classic" checked><svg viewBox="0 0 60 78" aria-hidden="true"><path d="M38 10h14M8 18h18M8 36h44M8 43h44M8 50h36M8 62h16"/><path class="k" d="M17 27h26"/></svg>Classic</label>
+            <label><input type="radio" name="design" value="modern"><svg viewBox="0 0 60 78" aria-hidden="true"><path d="M12 10h14M12 18h18M12 36h40M12 43h40M12 50h32M12 62h16"/><path class="k" d="M12 27h28"/><path stroke="#ffc154" stroke-width="6" d="M3 0v78"/></svg>Modern</label>
+            <label><input type="radio" name="design" value="office"><svg viewBox="0 0 60 78" aria-hidden="true"><path d="M8 16h44M8 19.5h44M38 27h14M8 33h18M8 48h44M8 55h36M8 66h16"/><path class="k" d="M18 9h24M17 41h26"/></svg>Letterhead</label>
+          </div>
+          <h2>Signature</h2>
+          <p class="hint">It is printed above your name, and added to the PDF and Word file.</p>
+          <div class="sign-row">
+            <button type="button" class="quiet" id="sign">Add signature</button>
+            <button type="button" class="link" id="unsign" hidden>Remove</button>
+          </div>
+        </section>
         <div class="foot">
           <button type="button" class="quiet" id="edit-details">Edit the details</button>
           <button type="button" class="quiet" id="new-letter">New letter</button>
@@ -137,10 +180,20 @@
       <div class="bar" id="bar" hidden>
         <div class="versions" id="versions" role="group" aria-label="Versions of this letter"></div>
         <div class="actions">
+          <button type="button" class="pill" id="compare" aria-pressed="false" hidden>Show changes</button>
+          <button type="button" class="pill" id="listen" aria-pressed="false">Listen</button>
           <button type="button" class="pill" id="copy">Copy</button>
           <button type="button" class="pill" id="word">Word</button>
           <button type="button" class="pill" id="pdf">Print or PDF</button>
-          <button type="button" class="pill" id="email">Email</button>
+          <details class="share" id="share">
+            <summary class="pill">Share</summary>
+            <div class="menu">
+              <button type="button" id="gmail">Gmail</button>
+              <button type="button" id="email">Email app</button>
+              <button type="button" id="whatsapp">WhatsApp</button>
+              <button type="button" id="more">More</button>
+            </div>
+          </details>
         </div>
       </div>
       <div class="notice glass" id="refusal" role="alert" hidden></div>
@@ -156,13 +209,34 @@
     <button type="button" class="link" id="close-saved">Close</button>
   </div>
   <p class="hint">Kept only in this browser. On a shared computer, delete them when you finish.</p>
+  <input id="find" type="search" placeholder="Search your letters" aria-label="Search your letters" hidden>
   <ul id="saved-list"></ul>
-  <button type="button" class="link" id="delete-all">Delete all letters</button>
+  <div class="saved-tools">
+    <button type="button" class="link" id="backup">Save a backup</button>
+    <button type="button" class="link" id="restore">Open a backup</button>
+    <button type="button" class="link" id="delete-all">Delete all letters</button>
+    <input type="file" id="restore-file" accept="application/json,.json" hidden>
+  </div>
+</dialog>
+
+<dialog id="sign-box" class="glass" aria-labelledby="sign-title">
+  <div class="label-row">
+    <h2 id="sign-title">Draw your signature</h2>
+    <button type="button" class="link" id="pad-close">Close</button>
+  </div>
+  <canvas id="pad" width="960" height="400" aria-label="Signature area"></canvas>
+  <div class="pad-row">
+    <button type="button" class="quiet" id="pad-undo">Undo</button>
+    <button type="button" class="quiet" id="pad-clear">Clear</button>
+    <button type="button" class="quiet" id="pad-old">Use my last one</button>
+    <button type="button" class="primary" id="pad-use" disabled>Use this signature</button>
+  </div>
 </dialog>
 
 <div class="toast" id="toast" role="status"></div>
 <script src="/static/dates.js" defer></script>
 <script src="/static/scene.js" defer></script>
 <script src="/static/app.js" defer></script>
+<script src="/static/tools.js" defer></script>
 </body>
 </html>

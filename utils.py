@@ -6,7 +6,7 @@ import tempfile
 
 from dotenv import load_dotenv
 
-from prompts import ACTIVE_VERSION, SYSTEM_PROMPTS
+from prompts import ACTIVE_VERSION, REVIEW, SYSTEM_PROMPTS
 
 load_dotenv()
 MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
@@ -175,6 +175,23 @@ def generate_letter(history, version=None, max_retries=1):
     raise LetterError(f"model gave invalid output after {attempts} attempt(s): {last_error}")
 
 
+def review_letter(letter, language):
+    """Ask the model what to improve. Returns [{"problem", "fix"}, ...]."""
+    raw = call_llm([
+        {"role": "system", "content": REVIEW},
+        {"role": "user", "content": f"Check this letter.\n<letter>\n{render_letter(letter, language)}\n</letter>"},
+    ])
+    items = extract_json(raw).get("suggestions")
+    if not isinstance(items, list):
+        raise LetterError('"suggestions" must be a list')
+    clean = []
+    for item in items[:4]:
+        if isinstance(item, dict):
+            clean.append({"problem": _text(item, "problem", required=True, max_len=400),
+                          "fix": _text(item, "fix", required=True, max_len=400)})
+    return clean
+
+
 # ----------------------------------------------------------------- files
 def save_files(text):
     from docx import Document
@@ -191,8 +208,11 @@ def save_files(text):
     return [txt_path, docx_path]
 
 
-def build_docx(letter, language="English"):
-    """A4 Word document laid out as a formal letter (used by the web app)."""
+def build_docx(letter, language="English", design="classic", sender="", signature=None):
+    """A4 Word document laid out as a formal letter (used by the web app).
+
+    design: classic, modern or office. signature: PNG file object or None.
+    """
     from docx import Document
     from docx.enum.text import WD_ALIGN_PARAGRAPH
     from docx.oxml.ns import qn
@@ -204,7 +224,7 @@ def build_docx(letter, language="English"):
     page.left_margin = page.right_margin = page.top_margin = page.bottom_margin = Cm(2.54)
 
     style = doc.styles["Normal"]
-    style.font.name, style.font.size = "Times New Roman", Pt(12)
+    style.font.name, style.font.size = ("Calibri" if design == "modern" else "Times New Roman"), Pt(12)
     # Word uses the "cs" font for Devanagari; Nirmala UI ships with Windows.
     style.element.rPr.rFonts.set(qn("w:cs"), "Nirmala UI")
     size = style.element.rPr.makeelement(qn("w:szCs"), {qn("w:val"): "24"})
@@ -220,17 +240,26 @@ def build_docx(letter, language="English"):
             p.alignment = align
         if after is not None:
             p.paragraph_format.space_after = Pt(after)
+        return run
 
+    if design == "office" and sender.strip():
+        name, _, rest = sender.partition(",")
+        add(name.strip(), WD_ALIGN_PARAGRAPH.CENTER, bold=True, after=0).font.size = Pt(18)
+        add(rest.strip() or " ", WD_ALIGN_PARAGRAPH.CENTER, after=2)
+        add("_" * 74, WD_ALIGN_PARAGRAPH.CENTER, after=12)
     label = "विषय:" if language == "Nepali" else "Subject:"
     if letter["date"]:
-        add(letter["date"], WD_ALIGN_PARAGRAPH.RIGHT)
+        add(letter["date"], None if design == "modern" else WD_ALIGN_PARAGRAPH.RIGHT)
     if letter["recipient"]:
         add(letter["recipient"], after=16)
-    add(f"{label} {letter['subject']}", WD_ALIGN_PARAGRAPH.CENTER, bold=True, after=16)
+    add(f"{label} {letter['subject']}", None if design == "modern" else WD_ALIGN_PARAGRAPH.CENTER, bold=True, after=16)
     add(letter["salutation"])
     for paragraph in letter["body"]:
         add(paragraph)
     add(letter["closing"], after=0)
+    if signature:
+        doc.add_paragraph().add_run().add_picture(signature, height=Cm(1.6))
+        doc.paragraphs[-1].paragraph_format.space_after = Pt(0)
     if letter["sender_name"]:
         add(letter["sender_name"])
     return doc

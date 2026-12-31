@@ -43,7 +43,7 @@ def fake(reply):
 
 def test_page_and_files():
     assert "Patra" in client.get("/").text
-    for f in ("app.js", "dates.js", "scene.js", "style.css", "scene.css", "favicon.svg"):
+    for f in ("app.js", "dates.js", "scene.js", "style.css", "scene.css", "tools.js", "tools.css", "favicon.svg", "manifest.webmanifest"):
         assert client.get(f"/static/{f}").status_code == 200, f
 
 
@@ -91,9 +91,36 @@ def test_errors_are_plain():
     assert r.status_code == 502 and "secret" not in r.text
 
 
+def test_review():
+    fake({"suggestions": [{"problem": "Too short.", "fix": "Explain the reason."}] * 6})
+    r = client.post("/api/review", json={"letter": LETTER, "language": "English"}).json()
+    assert len(r["suggestions"]) == 4 and r["suggestions"][0]["fix"] == "Explain the reason."
+    assert "I was ill." in seen[0][1]["content"]
+    fake({"suggestions": "none"})
+    assert client.post("/api/review", json={"letter": LETTER}).status_code == 502
+
+
+def test_service_worker():
+    r = client.get("/sw.js")
+    assert r.status_code == 200 and "javascript" in r.headers["content-type"]
+
+
+def test_other_websites_are_refused():
+    fake(LETTER)
+    for bad in ({"Origin": "https://evil.example"}, {"Origin": "null"}, {"Sec-Fetch-Site": "cross-site"}):
+        assert client.post("/api/letter", json=FORM, headers=bad).status_code == 403, bad
+    assert client.post("/api/letter", json=FORM, headers={"Origin": "http://testserver"}).status_code == 200
+
+
+def test_no_keys_in_the_code():
+    for path in ROOT.rglob("*"):
+        if path.is_file() and path.suffix in {".py", ".js", ".html", ".css", ".json", ".md", ".txt", ".example"} and ".git" not in path.parts and "venv" not in path.parts and ".venv" not in path.parts:
+            assert not re.search(r"gsk_[A-Za-z0-9]{20}", path.read_text(encoding="utf-8")), path
+
+
 def test_rate_limit():
     fake(LETTER)
-    codes = [client.post("/api/letter", json=FORM).status_code for _ in range(web.RATE_LIMIT + 1)]
+    codes = [client.post("/api/letter", json=FORM).status_code for _ in range(web.LIMITS[0][0] + 1)]
     assert codes[-1] == 429 and set(codes[:-1]) == {200}
 
 
@@ -112,6 +139,18 @@ def test_docx():
     r = client.post("/api/docx", json={"letter": {**LETTER, "subject": "बिदा"}, "language": "Nepali"})
     text = "\n".join(p.text for p in Document(io.BytesIO(r.content)).paragraphs)
     assert r.status_code == 200 and "विषय: बिदा" in text and text.endswith("Ram")
+
+
+def test_docx_designs_and_signature():
+    from docx import Document
+    png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+    for design in ("classic", "modern", "office"):
+        r = client.post("/api/docx", json={"letter": LETTER, "design": design, "sender": "Ram Sharma, Class 12", "signature": png})
+        doc = Document(io.BytesIO(r.content))
+        assert r.status_code == 200 and len(doc.inline_shapes) == 1, design
+        assert (doc.paragraphs[0].text == "Ram Sharma") == (design == "office")
+    for bad in ("hello", "data:image/png;base64,AAAA", "data:image/svg+xml;base64,PHN2Zz4="):
+        assert client.post("/api/docx", json={"letter": LETTER, "signature": bad}).status_code == 422, bad
 
 
 if __name__ == "__main__":

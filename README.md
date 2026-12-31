@@ -16,8 +16,13 @@ An AI letter and application writer for Nepali students, in English and Nepali. 
 - **Edit on the page:** click any part of the letter and type
 - **Change it:** shorter, more polite, simpler words, more detail, translate, or any request in your own words. Every version is kept
 - **Nepali dates:** AD or BS (Bikram Sambat) dates on the letter, up to the end of BS 2086
-- **Copy, Word, print or PDF, email**
-- **My letters:** the last 30 letters are kept in the browser only. Nothing is stored on the server
+- **Voice typing** in English or Nepali, and **Listen** to hear the letter read aloud
+- **Check:** eight instant checks with a score, plus suggestions from the AI with a "Fix this" button
+- **Design:** classic, modern or letterhead, with a hand-drawn **signature**
+- **Show changes:** see what changed between two versions
+- **Copy, Word, print or PDF, Gmail, email, WhatsApp**
+- **My letters:** the last 30 letters are kept in the browser only, with search and a backup file. Nothing is stored on the server
+- **Install as an app**, and read saved letters without internet
 - **Structured output:** the model returns JSON, which the code parses and validates (`utils.py`) and retries once if invalid
 - **Guardrails:** refuses forged documents, threats and meaningless input; ignores instructions hidden inside the details
 
@@ -34,6 +39,13 @@ static/ (browser) --> app.py (FastAPI) --> prompts.py (system prompt v5 + histor
                   <-- letter as JSON, shown on the page
 ```
 The browser sends the letter versions back with each change request, so the server keeps no state. That is why it runs on Vercel.
+
+## Security
+- The Groq key lives only in the server's environment (`GROQ_API_KEY`). It is never sent to the browser or written to the logs, and a test fails if a key ever ends up in the code.
+- The API only accepts requests from Patra's own page, with a limit of 12 per minute and 80 per hour for each visitor.
+- The browser can only send form fields and letters. The server checks them and builds the prompt itself.
+- A strict Content Security Policy blocks outside scripts, and the site cannot be shown inside another website.
+- The visitor limit is kept in memory for each server instance, so it slows misuse down but is not a full wall. Groq's own limits are the last stop.
 
 ## Run it on your computer
 ```bash
@@ -76,6 +88,8 @@ Live results go to `tests/results_<version>.md`. Prompt history is in `prompt_lo
 app.py                 web app: page, letter API, Word download
 static/                index.html, style.css, app.js, dates.js (AD to BS)
                        scene.js + scene.css (3D photo scene)
+                       tools.js + tools.css (voice, check, design, signature, share, backup)
+                       sw.js, manifest.webmanifest (install and offline)
 build.py               downloads the photo and three.js (Vercel runs it too)
 prompts.py             all prompts (v1..v5) and message builders
 utils.py               API call, JSON parsing/validation, rendering, Word file

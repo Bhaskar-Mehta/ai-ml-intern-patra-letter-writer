@@ -1,0 +1,13 @@
+{
+  "name": "Patra: formal letters",
+  "short_name": "Patra",
+  "description": "Formal letters in English and Nepali for students.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#1d1c46",
+  "theme_color": "#1d1c46",
+  "icons": [
+    { "src": "/static/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "/static/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+  ]
+}
