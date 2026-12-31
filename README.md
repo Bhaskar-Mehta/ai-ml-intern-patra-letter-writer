@@ -81,7 +81,9 @@ python tests/test_utils.py                 # parsing and validation (no key need
 python tests/test_api.py                   # web API with a fake model (no key needed)
 python tests/run_tests.py --version v6     # 10 live test cases (4 tricky), needs the key
 ```
-Live results go to `tests/results_<version>.md`. Prompt history is in `prompt_log.md`.
+Prompt v6 passed the automatic rules in all 10 cases on the live site. Reading the letters still showed problems, mostly small invented facts: see [tests/results_v6_live.md](tests/results_v6_live.md).
+
+The runner writes its results to `tests/results_<version>.md`. Prompt history is in `prompt_log.md`.
 
 ## Project structure
 ```

@@ -23,6 +23,7 @@ from prompts import REMINDER, SYSTEM_PROMPTS, build_first_message  # noqa: E402
 from utils import LetterError, count_body_words, generate_letter, render_letter  # noqa: E402
 
 DEVANAGARI = re.compile(r"[\u0900-\u097F]")
+NEPALI_DIGITS = str.maketrans("०१२३४५६७८९", "0123456789")
 
 
 def check(case, letter, text):
@@ -30,7 +31,7 @@ def check(case, letter, text):
     if letter["status"] not in case["expect_status"]:
         problems.append(f"status was '{letter['status']}', expected {case['expect_status']}")
     if letter["status"] == "ok":
-        low = text.lower()
+        low = text.translate(NEPALI_DIGITS).lower()  # ३.६ counts as 3.6
         for s in case.get("must_contain", []):
             if s.lower() not in low:
                 problems.append(f"missing '{s}'")
