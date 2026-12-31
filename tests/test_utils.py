@@ -7,7 +7,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from utils import LetterError, extract_json, render_letter, trim_history, validate_letter  # noqa: E402
+from utils import LetterError, extract_json, invented_dates, render_letter, trim_history, validate_letter  # noqa: E402
 
 GOOD = {
     "status": "ok", "date": "2026-12-15", "recipient": "The Principal", "subject": "Leave request",
@@ -74,6 +74,24 @@ def test_trim_history():
         h += [{"role": "user", "content": f"u{i}"}, {"role": "assistant", "content": f"a{i}"}]
     t = trim_history(h)
     assert t[0]["content"] == "u0" and len(t) <= 9 and t[1]["role"] == "user"
+
+
+def test_invented_dates():
+    def check(body, source, letter_date="31 December 2026"):
+        return invented_dates({"subject": "Leave", "body": [body], "date": ""}, source, letter_date)
+    days = "I need leave from Sunday to Tuesday."
+    assert check("Leave from Sunday, 1 January 2027 to Tuesday.", days) == ["2027", "January"]
+    assert check("आइतबार, १ जनवरी २०२७ देखि", days) == ["2027", "January"]
+    assert check("Leave from Sunday to Tuesday. Written on 31 December 2026.", days) == []
+    assert check("Leave from 5 January 2027.", "leave from Jan 5, 2027") == []
+    assert check("५ जनवरी देखि बिदा", "leave from 5th January") == []
+    assert check("Leave from 5 January 2027.", "leave from 2027-01-05") == []
+    assert check("म बृहस्पतिवारदेखि मङ्गलबारसम्म बिदा माग्दछु।", days) == ["Thursday"]
+    assert check("म आइतबारदेखि मंगलबारसम्म बिदा माग्दछु।", days) == []
+    assert check("Leave from Sunday to Tuesday. I sat in the exam.", "aaitabar dekhi mangalbar samma bida") == []
+    assert check("Leave from Sunday to Tuesday.", "leave sun to tue") == []
+    assert check("Leave from Sunday to Tuesday.", "आइतवार देखि मंगलवार") == []
+    assert check("I scored 95 marks in 2 separate exams.", "95 marks") == []
 
 
 if __name__ == "__main__":

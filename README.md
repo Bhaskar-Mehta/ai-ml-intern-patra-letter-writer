@@ -33,7 +33,7 @@ Plain HTML, CSS and JavaScript in `static/`, with three.js for the 3D scene.
 
 ## How it works
 ```
-static/ (browser) --> app.py (FastAPI) --> prompts.py (system prompt v5 + history)
+static/ (browser) --> app.py (FastAPI) --> prompts.py (system prompt v6 + history)
                                        --> Groq LLM (JSON mode)
                                        --> utils.py: extract_json -> validate_letter (retry once if invalid)
                   <-- letter as JSON, shown on the page
@@ -79,7 +79,7 @@ python gradio_app.py             # open http://127.0.0.1:7860
 pip install -r requirements-dev.txt
 python tests/test_utils.py                 # parsing and validation (no key needed)
 python tests/test_api.py                   # web API with a fake model (no key needed)
-python tests/run_tests.py --version v5     # 10 live test cases (4 tricky), needs the key
+python tests/run_tests.py --version v6     # 10 live test cases (4 tricky), needs the key
 ```
 Live results go to `tests/results_<version>.md`. Prompt history is in `prompt_log.md`.
 
@@ -91,7 +91,7 @@ static/                index.html, style.css, app.js, dates.js (AD to BS)
                        tools.js + tools.css (voice, check, design, signature, share, backup)
                        sw.js, manifest.webmanifest (install and offline)
 build.py               downloads the photo and three.js (Vercel runs it too)
-prompts.py             all prompts (v1..v5) and message builders
+prompts.py             all prompts (v1..v6) and message builders
 utils.py               API call, JSON parsing/validation, rendering, Word file
 gradio_app.py          first version of the app (Gradio)
 data/                  example inputs for the Gradio app

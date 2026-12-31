@@ -117,6 +117,14 @@ def build_history(req: LetterRequest) -> list[dict]:
     return history
 
 
+def user_text(req: LetterRequest) -> str:
+    """Everything the student wrote or accepted, to compare the dates with."""
+    parts = [req.details, req.sender, req.recipient, req.instruction]
+    for v in req.versions:
+        parts += [v.instruction, v.letter.get("subject", ""), *v.letter.get("body", [])]
+    return "\n".join(map(str, parts))
+
+
 def signature_file(data_url: str):
     if not data_url:
         return None
@@ -178,7 +186,7 @@ def letter(req: LetterRequest, request: Request):
     history = build_history(req)
     need_key()
     check_rate(request)
-    result, _, _ = ask_model(lambda: utils.generate_letter(history))
+    result, _, _ = ask_model(lambda: utils.generate_letter(history, source=user_text(req), letter_date=req.date.strip()))
 
     if result["status"] == "refused":
         return {"status": "refused", "reason": result["refusal_reason"]}

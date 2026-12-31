@@ -1,6 +1,6 @@
 """Run the 10 test cases against the real Groq API for one prompt version.
 
-    python tests/run_tests.py --version v5
+    python tests/run_tests.py --version v6
 
 Writes tests/results_<version>.md, tests/outputs_<version>.json and appends a
 line to tests/summary.csv. Retries are OFF here so that each prompt version is
@@ -19,7 +19,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from prompts import SYSTEM_PROMPTS, build_first_message  # noqa: E402
+from prompts import REMINDER, SYSTEM_PROMPTS, build_first_message  # noqa: E402
 from utils import LetterError, count_body_words, generate_letter, render_letter  # noqa: E402
 
 DEVANAGARI = re.compile(r"[\u0900-\u097F]")
@@ -49,7 +49,7 @@ def check(case, letter, text):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--version", default="v5", choices=sorted(SYSTEM_PROMPTS))
+    ap.add_argument("--version", default="v6", choices=sorted(SYSTEM_PROMPTS))
     ap.add_argument("--delay", type=float, default=2.0, help="seconds between calls (rate limits)")
     args = ap.parse_args()
 
@@ -60,6 +60,8 @@ def main():
         i = case["inputs"]
         msg = build_first_message(i["letter_type"], i["language"], i["tone"], i["length"],
                                   i["sender"], i["recipient"], i["date"], i["details"])
+        if args.version != "v6" and REMINDER:
+            msg = msg.replace(REMINDER, "")  # the reminder belongs to v6
         status, words, text, problems = "-", "-", "", []
         try:
             letter, raw, _ = generate_letter([{"role": "user", "content": msg}], version=args.version, max_retries=0)

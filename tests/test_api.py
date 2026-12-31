@@ -70,6 +70,20 @@ def test_change_keeps_history():
     assert "Nepali" in seen[0][-1]["content"] and "Sick leave" in seen[0][-2]["content"]
 
 
+def test_made_up_dates_are_sent_back():
+    wrong = {**LETTER, "body": ["I need leave from Sunday, 1 January 2027."]}
+    replies = [wrong, LETTER]
+    fake(LETTER)
+    utils.call_llm = lambda m: (seen.append(list(m)), json.dumps(replies.pop(0)))[1]
+    r = client.post("/api/letter", json={**FORM, "details": "Leave from Sunday"}).json()
+    assert r["letter"]["body"] == LETTER["body"] and "2027" in seen[1][-1]["content"]
+    fake(wrong)  # still wrong after the second try: the student is told
+    r = client.post("/api/letter", json={**FORM, "details": "Leave from Sunday"}).json()
+    assert len(seen) == 2 and r["letter"]["missing_info"] == ["Check the dates in the letter"]
+    fake(wrong)
+    assert client.post("/api/letter", json={**FORM, "details": "Leave from Sunday, 1 January 2027"}).status_code == 200 and len(seen) == 1
+
+
 def test_refused():
     fake({"status": "refused", "refusal_reason": "Forgery."})
     assert client.post("/api/letter", json=FORM).json() == {"status": "refused", "reason": "Forgery."}

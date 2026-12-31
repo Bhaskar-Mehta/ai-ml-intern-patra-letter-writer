@@ -32,7 +32,7 @@ def get_client():
 def call_llm(messages):
     extra = {}
     if "gpt-oss" in MODEL:
-        extra["reasoning_effort"] = "low"
+        extra["reasoning_effort"] = "medium"  # "low" mixed up weekdays in Nepali
     resp = get_client().chat.completions.create(
         model=MODEL,
         messages=messages,
@@ -143,6 +143,49 @@ def recipient_lines(text):
     return ",\n".join(part.strip() for part in text.split(",") if part.strip())
 
 
+# ------------------------------------------------------------ made-up dates
+# Whole names only, so that "95 marks" or "2 separate days" are not months.
+_MONTHS = {
+    "January": r"\bjan(?:uary)?\b|जनवरी", "February": r"\bfeb(?:ruary)?\b|फे?ब्रु[अव]री", "March": r"\bmar(?:ch)?\b|मार्च",
+    "April": r"\bapr(?:il)?\b|अप्रिल", "May": r"\bmay\b|मे(?![\u0900-\u097f])", "June": r"\bjune?\b|जुन",
+    "July": r"\bjuly?\b|जुलाई", "August": r"\baug(?:ust)?\b|अग(?:स्ट|स्त)", "September": r"\bsept?(?:ember)?\b|सेप्टे?म्बर",
+    "October": r"\boct(?:ober)?\b|अक्टो[बव]र", "November": r"\bnov(?:ember)?\b|नोभे?म्बर", "December": r"\bdec(?:ember)?\b|डिसे?म्बर",
+}
+# The second pattern is how students may type the day (short or in Roman letters).
+_WEEKDAYS = {
+    "Sunday": (r"\bsundays?\b|आइत|रवि[बव]ार", r"\bsun\b|\ba+ita?[bw]a+r"), "Monday": (r"\bmondays?\b|सोम[बव]ार", r"\bmon\b|\bso+m[bw]a+r"),
+    "Tuesday": (r"\btuesdays?\b|म(?:ङ्|ं|ङ)गल[बव]ार", r"\btues?\b|\bmangal"), "Wednesday": (r"\bwednesdays?\b|बुध[बव]ार", r"\bwed\b|\bbudha?[bw]a+r"),
+    "Thursday": (r"\bthursdays?\b|[बव]िही|[बव]ृहस्पति|गुरु[बव]ार", r"\bthu(?:rs?)?\b|\bbihi"), "Friday": (r"\bfridays?\b|शुक्र[बव]ार", r"\bfri\b|\bsh?ukra"),
+    "Saturday": (r"\bsaturdays?\b|शनि", r"\bsat\b|\bsh?ani"),
+}
+_DIGITS = str.maketrans("०१२३४५६७८९", "0123456789")
+
+
+def _date_parts(text, typed=False):
+    """Years, weekdays, and months next to a day number: {"2027", "Sunday"}."""
+    text = text.translate(_DIGITS).lower()
+    found = set(re.findall(r"(?<!\d)(?:19|20|21)\d\d(?!\d)", text))
+    for name, month in _MONTHS.items():
+        if re.search(rf"\d(?:st|nd|rd|th)?\s+(?:of\s+)?(?:{month})|(?:{month})\s+\d", text):
+            found.add(name)
+    for name, (full, short) in _WEEKDAYS.items():
+        if re.search(f"{full}|{short}" if typed else full, text):
+            found.add(name)
+    return found
+
+
+def invented_dates(letter, source, letter_date=""):
+    """Date parts in the letter's text that the user never gave."""
+    text = "\n".join([letter.get("subject", ""), *letter.get("body", [])])
+    for known in (letter_date, letter.get("date", "")):
+        if known:
+            text = text.replace(known, "")
+    given = _date_parts(source, typed=True)
+    if re.search(r"\d{1,4}[-/.]\d{1,2}[-/.]\d{1,4}", source.translate(_DIGITS)):
+        given |= set(_MONTHS)  # a date in numbers can become words
+    return sorted(_date_parts(text) - given)
+
+
 # ------------------------------------------------------------ generation
 def trim_history(history):
     """Memory window: keep the first message (the facts) + the latest ones."""
@@ -154,9 +197,11 @@ def trim_history(history):
     return [history[0]] + tail
 
 
-def generate_letter(history, version=None, max_retries=1):
+def generate_letter(history, version=None, max_retries=1, source=None, letter_date=""):
     """history = list of user/assistant messages (no system message).
-    Returns (letter_dict, raw_reply, attempts). Retries once on invalid output."""
+    Returns (letter_dict, raw_reply, attempts). Retries once on invalid output.
+    source = everything the user wrote. When given, a letter with dates that are
+    not in it is also retried, and flagged in "missing_info" if they stay."""
     system = SYSTEM_PROMPTS[version or ACTIVE_VERSION]
     messages = [{"role": "system", "content": system}] + trim_history(history)
     last_error = None
@@ -165,7 +210,13 @@ def generate_letter(history, version=None, max_retries=1):
         attempts += 1
         raw = call_llm(messages)
         try:
-            return validate_letter(extract_json(raw)), raw, attempts
+            letter = validate_letter(extract_json(raw))
+            made_up = invented_dates(letter, source, letter_date) if source is not None and letter["status"] == "ok" else []
+            if made_up and attempts <= max_retries:
+                raise LetterError(f"the text has days or dates that the user never gave: {', '.join(made_up)}. Use exactly the days and dates in the details, translated correctly, and no others")
+            if made_up:
+                letter["missing_info"].append("मितिहरू जाँच्नुहोस्" if re.search("[\u0900-\u097f]", letter["subject"]) else "Check the dates in the letter")
+            return letter, raw, attempts
         except LetterError as e:
             last_error = e
             messages += [
