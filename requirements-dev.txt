@@ -1,0 +1,4 @@
+# Extra packages for the tests and the Gradio version
+-r requirements.txt
+httpx>=0.27
+gradio>=4.44.0,<6

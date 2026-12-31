@@ -91,8 +91,9 @@ def build_first_message(letter_type, language, tone, length, sender, recipient, 
     )
 
 
-def build_refine_message(instruction):
+def build_refine_message(instruction, language=None):
+    note = f"Language of the updated letter: {language}\n" if language else ""
     return (
         "Change request for the previous letter. Apply it and return the full updated letter as JSON.\n"
-        f"<request>\n{instruction.strip()}\n</request>"
+        f"{note}<request>\n{instruction.strip()}\n</request>"
     )

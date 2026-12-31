@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Patra: formal letters for Nepali students</title>
+<meta name="description" content="Write a leave application, scholarship letter, job application or complaint in English or Nepali. Free for students.">
+<meta name="theme-color" content="#081a38">
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Devanagari:wght@400..800&family=Martel:wght@400;700&display=swap">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body data-view="home">
+<canvas id="scene" aria-hidden="true"></canvas>
+
+<header class="nav">
+  <button type="button" class="pill brand" id="go-home" aria-label="Patra, start page"><span lang="ne">पत्र</span> Patra</button>
+  <div class="nav-right">
+    <button type="button" class="pill round" id="motion" aria-label="Pause motion" title="Pause motion"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="pause" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/><path class="play" d="M8 5l11 7-11 7z"/></svg></button>
+    <button type="button" class="pill" id="open-saved">My letters <span id="saved-count"></span></button>
+  </div>
+</header>
+
+<main>
+  <section class="home" id="home">
+    <h1>What do you need to write?</h1>
+    <p class="lead">Pick one. Patra writes the formal letter in English or Nepali, and you check it and send it.</p>
+    <div class="dock glass" id="types"></div>
+  </section>
+
+  <section class="studio" id="studio" hidden>
+    <div class="panel glass" id="panel">
+      <form id="form" novalidate>
+        <button type="button" class="kind" id="kind" aria-label="Change the kind of letter"></button>
+        <ol class="steps" id="steps">
+          <li><button type="button">About</button></li>
+          <li><button type="button">People</button></li>
+          <li><button type="button">Style</button></li>
+        </ol>
+
+        <div class="step-box">
+          <div class="step">
+            <div class="label-row">
+              <label for="details">What is it about?</label>
+              <button type="button" class="link" id="example">Show an example</button>
+            </div>
+            <p class="hint" id="details-hint"></p>
+            <textarea id="details" rows="8" maxlength="2000" aria-describedby="details-hint details-count" required></textarea>
+            <p class="hint count" id="details-count"></p>
+          </div>
+
+          <div class="step" hidden>
+            <div class="field">
+              <label for="recipient">Who is it to?</label>
+              <input id="recipient" maxlength="300" autocomplete="off" placeholder="The Principal, your school, your town">
+            </div>
+            <div class="field">
+              <label for="sender">Your name</label>
+              <input id="sender" maxlength="200" autocomplete="name" placeholder="Name, class, roll no.">
+            </div>
+            <fieldset class="field">
+              <legend>Date on the letter</legend>
+              <div class="date-row">
+                <input type="date" id="date" aria-label="Date">
+                <div class="segments">
+                  <label><input type="radio" name="calendar" value="AD" checked><span>AD</span></label>
+                  <label><input type="radio" name="calendar" value="BS"><span>BS</span></label>
+                </div>
+              </div>
+              <p class="hint" id="date-text"></p>
+            </fieldset>
+          </div>
+
+          <div class="step" hidden>
+            <fieldset class="field">
+              <legend>Language</legend>
+              <div class="segments">
+                <label><input type="radio" name="language" value="English" checked><span>English</span></label>
+                <label><input type="radio" name="language" value="Nepali"><span lang="ne">नेपाली</span></label>
+              </div>
+            </fieldset>
+            <fieldset class="field">
+              <legend>Tone</legend>
+              <div class="segments three">
+                <label><input type="radio" name="tone" value="Formal" checked><span>Formal</span></label>
+                <label><input type="radio" name="tone" value="Very Formal"><span>Very formal</span></label>
+                <label><input type="radio" name="tone" value="Polite &amp; Simple"><span>Simple</span></label>
+              </div>
+            </fieldset>
+            <fieldset class="field">
+              <legend>Length</legend>
+              <div class="segments three">
+                <label><input type="radio" name="length" value="Short"><span>Short</span></label>
+                <label><input type="radio" name="length" value="Medium" checked><span>Medium</span></label>
+                <label><input type="radio" name="length" value="Long"><span>Long</span></label>
+              </div>
+            </fieldset>
+          </div>
+        </div>
+
+        <p class="error" id="form-error" role="alert" hidden></p>
+        <div class="foot">
+          <button type="button" class="quiet" id="back">Back</button>
+          <button type="submit" class="primary" id="write">Next</button>
+        </div>
+      </form>
+
+      <div id="finish" hidden>
+        <form class="fill" id="fill" hidden>
+          <h2>Fill in before you send it</h2>
+          <div id="fill-fields"></div>
+          <ul id="fill-notes"></ul>
+          <button type="submit" class="primary" id="fill-apply">Put these in the letter</button>
+        </form>
+        <form id="change">
+          <h2><label for="instruction">Change something</label></h2>
+          <div class="quick" id="quick"></div>
+          <textarea id="instruction" rows="2" maxlength="500" placeholder="Say that I will finish my homework"></textarea>
+          <p class="error" id="change-error" role="alert" hidden></p>
+          <button type="submit" class="primary" id="change-apply">Change it</button>
+        </form>
+        <div class="foot">
+          <button type="button" class="quiet" id="edit-details">Edit the details</button>
+          <button type="button" class="quiet" id="new-letter">New letter</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="stage" id="stage" data-state="empty">
+      <div class="bar" id="bar" hidden>
+        <div class="versions" id="versions" role="group" aria-label="Versions of this letter"></div>
+        <div class="actions">
+          <button type="button" class="pill" id="copy">Copy</button>
+          <button type="button" class="pill" id="word">Word</button>
+          <button type="button" class="pill" id="pdf">Print or PDF</button>
+          <button type="button" class="pill" id="email">Email</button>
+        </div>
+      </div>
+      <div class="notice glass" id="refusal" role="alert" hidden></div>
+      <div class="paper-wrap" id="paper-wrap"><article class="paper" id="paper" aria-label="Your letter"></article></div>
+      <p class="paper-note" id="paper-note" role="status"></p>
+    </div>
+  </section>
+</main>
+
+<dialog id="saved" class="glass" aria-labelledby="saved-title">
+  <div class="label-row">
+    <h2 id="saved-title">My letters</h2>
+    <button type="button" class="link" id="close-saved">Close</button>
+  </div>
+  <p class="hint">Kept only in this browser. On a shared computer, delete them when you finish.</p>
+  <ul id="saved-list"></ul>
+  <button type="button" class="link" id="delete-all">Delete all letters</button>
+</dialog>
+
+<div class="toast" id="toast" role="status"></div>
+<script src="/static/dates.js" defer></script>
+<script src="/static/scene.js" defer></script>
+<script src="/static/app.js" defer></script>
+</body>
+</html>

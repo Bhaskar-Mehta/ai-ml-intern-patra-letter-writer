@@ -1,100 +1,154 @@
-"""Patra - AI letter and application writer for Nepali students (Gradio app)."""
+"""Patra - AI letter and application writer for Nepali students (web app).
+
+FastAPI serves the page in static/ and three small JSON routes. Vercel finds
+the `app` object in this file by itself. The prompts, parsing and validation
+are the same ones the Gradio version uses (prompts.py, utils.py).
+"""
+import io
 import json
-from datetime import date as _date
+import logging
+import os
+import time
+from collections import defaultdict, deque
 from pathlib import Path
+from typing import Literal
 
-import gradio as gr
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, Response
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
 
-from prompts import (ACTIVE_VERSION, LANGUAGES, LENGTHS, LETTER_TYPES, TONES,
-                     build_first_message, build_refine_message)
-from utils import LetterError, count_body_words, generate_letter, render_letter, save_files
+import utils
+from prompts import LETTER_TYPES, build_first_message, build_refine_message
+from utils import LetterError, build_docx, count_body_words, recipient_lines, validate_letter
 
-MAX_DETAILS_CHARS = 2000
-EXAMPLES = json.loads((Path(__file__).parent / "data" / "examples.json").read_text(encoding="utf-8"))
+STATIC = Path(__file__).parent / "static"
+DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+RATE_LIMIT, RATE_WINDOW = 12, 60  # letters per visitor, seconds
+
+log = logging.getLogger("patra")
+app = FastAPI(title="Patra", docs_url=None, redoc_url=None, openapi_url=None)
+
+Language = Literal["English", "Nepali"]
 
 
-def _run(history, language, revision):
+class Version(BaseModel):
+    letter: dict
+    instruction: str = Field("", max_length=500)
+
+
+class LetterRequest(BaseModel):
+    letter_type: str = Field(max_length=60)
+    language: Language = "English"
+    tone: Literal["Formal", "Very Formal", "Polite & Simple"] = "Formal"
+    length: Literal["Short", "Medium", "Long"] = "Medium"
+    sender: str = Field("", max_length=200)
+    recipient: str = Field("", max_length=300)
+    date: str = Field("", max_length=60)
+    details: str = Field(max_length=2000)
+    # Only for changes: the letter so far (oldest first) and what to change.
+    versions: list[Version] = Field(default_factory=list, max_length=12)
+    instruction: str = Field("", max_length=500)
+    target_language: Language | None = None
+
+
+class DocxRequest(BaseModel):
+    letter: dict
+    language: Language = "English"
+
+
+# ------------------------------------------------------------ rate limit
+# Best effort: the counter lives in one server instance. Groq's own limits on
+# the API key are the hard stop.
+_hits: dict[str, deque] = defaultdict(deque)
+
+
+def check_rate(request: Request):
+    ip = request.headers.get("x-forwarded-for", "").split(",")[0].strip() or (request.client.host if request.client else "?")
+    now = time.monotonic()
+    if len(_hits) > 5000:
+        _hits.clear()
+    hits = _hits[ip]
+    while hits and now - hits[0] > RATE_WINDOW:
+        hits.popleft()
+    if len(hits) >= RATE_LIMIT:
+        raise HTTPException(429, "That is a lot of letters in one minute. Wait a moment, then try again.")
+    hits.append(now)
+
+
+# --------------------------------------------------------------- history
+def checked(letter: dict) -> dict:
+    """The browser sends letters back to us, so they are validated again."""
     try:
-        letter, raw, _ = generate_letter(history)
+        clean = validate_letter({**letter, "status": "ok"})
     except LetterError as e:
-        raise gr.Error(f"The AI gave an unusable answer. Please try again. ({e})")
-    except Exception as e:  # missing key, rate limit, network
-        raise gr.Error(f"Could not reach the AI service: {e}")
-
-    if letter["status"] == "refused":
-        return "", f"⚠️ **Request declined:** {letter['refusal_reason']}", None, [], "", language
-
-    history = history + [{"role": "assistant", "content": raw}]
-    text = render_letter(letter, language)
-    notes = f"**Version {revision}** · {count_body_words(letter)} words in the body"
-    if letter["missing_info"]:
-        notes += "\n\n⚠️ **Fill in before sending:** " + "; ".join(letter["missing_info"])
-    return text, notes, save_files(text), history, "", language
+        raise HTTPException(422, f"This letter cannot be used: {e}.")
+    return clean
 
 
-def write_letter(letter_type, language, tone, length, sender, recipient, date, details):
-    if not details or not details.strip():
-        raise gr.Error("Please describe what the letter is about.")
-    if len(details) > MAX_DETAILS_CHARS:
-        raise gr.Error(f"Details are too long (max {MAX_DETAILS_CHARS} characters).")
-    first = build_first_message(letter_type, language, tone, length, sender or "", recipient or "", date or "", details)
-    return _run([{"role": "user", "content": first}], language, 1)
+def build_history(req: LetterRequest) -> list[dict]:
+    first = build_first_message(req.letter_type, req.language, req.tone, req.length,
+                                req.sender, req.recipient, req.date, req.details)
+    history = [{"role": "user", "content": first}]
+    for i, v in enumerate(req.versions):
+        if i:
+            history.append({"role": "user", "content": build_refine_message(v.instruction or "Improve the letter.")})
+        history.append({"role": "assistant", "content": json.dumps(checked(v.letter), ensure_ascii=False)})
+    if req.versions:
+        history.append({"role": "user", "content": build_refine_message(req.instruction, req.target_language)})
+    return history
 
 
-def refine_letter(instruction, history, language):
-    if not history:
-        raise gr.Error("Write a letter first, then ask for changes.")
-    if not instruction or not instruction.strip():
-        raise gr.Error("Type what you want to change, e.g. 'make it shorter'.")
-    if len(instruction) > 500:
-        raise gr.Error("Change request is too long (max 500 characters).")
-    revision = sum(1 for m in history if m["role"] == "assistant") + 1
-    history = history + [{"role": "user", "content": build_refine_message(instruction)}]
-    return _run(history, language, revision)
+# ---------------------------------------------------------------- routes
+@app.get("/", include_in_schema=False)
+def index():
+    return FileResponse(STATIC / "index.html")
 
 
-def reset():
-    return "", "", None, [], "", "English"
+@app.get("/api/health")
+def health():
+    return {"ready": bool(os.getenv("GROQ_API_KEY")), "model": utils.MODEL}
 
 
-with gr.Blocks(title="Patra - AI Letter Writer", theme=gr.themes.Soft()) as demo:
-    history_state = gr.State([])
-    language_state = gr.State("English")
+@app.post("/api/letter")
+def letter(req: LetterRequest, request: Request):
+    if req.letter_type not in LETTER_TYPES:
+        raise HTTPException(422, "Choose one of the letter types.")
+    if not req.details.strip():
+        raise HTTPException(422, "Write what the letter is about first.")
+    if req.versions and not req.instruction.strip():
+        raise HTTPException(422, "Write what you want to change first.")
+    history = build_history(req)
+    if not os.getenv("GROQ_API_KEY"):
+        raise HTTPException(503, "The letter writer is not connected yet. The site owner needs to add GROQ_API_KEY.")
+    check_rate(request)
 
-    gr.Markdown(
-        "# ✉️ Patra (पत्र)\n"
-        "**Who it is for:** Nepali students who struggle to write formal letters and applications.  \n"
-        "Fill in the details, get a ready letter, then ask for changes (it remembers the conversation). "
-        f"_Prompt version: {ACTIVE_VERSION}_"
-    )
-    with gr.Row():
-        with gr.Column():
-            letter_type = gr.Dropdown(list(LETTER_TYPES), value="Leave Application (School/College)", label="Letter type")
-            with gr.Row():
-                language = gr.Dropdown(LANGUAGES, value="English", label="Language")
-                tone = gr.Dropdown(TONES, value="Formal", label="Tone")
-                length = gr.Dropdown(list(LENGTHS), value="Medium", label="Length")
-            sender = gr.Textbox(label="Your name (class / roll no. if needed)")
-            recipient = gr.Textbox(label="Recipient (name, designation, institution)")
-            date = gr.Textbox(label="Date", value=str(_date.today()))
-            details = gr.Textbox(label="What is the letter about?", lines=5, max_length=MAX_DETAILS_CHARS)
-            with gr.Row():
-                write_btn = gr.Button("Write my letter", variant="primary")
-                reset_btn = gr.Button("Start over")
-            gr.Examples(examples=EXAMPLES, inputs=[letter_type, language, tone, length, sender, recipient, date, details])
-        with gr.Column():
-            output = gr.Textbox(label="Your letter", lines=20, show_copy_button=True)
-            notes = gr.Markdown()
-            files = gr.File(label="Download (.txt / .docx)", file_count="multiple")
-            with gr.Row():
-                change = gr.Textbox(label="Ask for a change", placeholder="Make it shorter / add that I have a doctor's note / more polite", scale=4)
-                change_btn = gr.Button("Apply change", scale=1)
+    try:
+        result, _, _ = utils.generate_letter(history)
+    except LetterError as e:
+        log.warning("unusable model output: %s", e)
+        raise HTTPException(502, "The letter came back incomplete. Try again.")
+    except Exception as e:  # rate limit, wrong key, network
+        status = getattr(e, "status_code", None)
+        log.error("Groq call failed: %s (status %s)", type(e).__name__, status)
+        if status == 429:
+            raise HTTPException(429, "Too many people are writing letters right now. Wait a minute, then try again.")
+        raise HTTPException(502, "The letter writer did not answer. Check your internet and try again.")
 
-    outs = [output, notes, files, history_state, change, language_state]
-    write_btn.click(write_letter, [letter_type, language, tone, length, sender, recipient, date, details], outs)
-    change_btn.click(refine_letter, [change, history_state, language_state], outs)
-    change.submit(refine_letter, [change, history_state, language_state], outs)
-    reset_btn.click(reset, None, outs)
+    if result["status"] == "refused":
+        return {"status": "refused", "reason": result["refusal_reason"]}
+    if not req.versions and req.date.strip():
+        result["date"] = req.date.strip()  # the date the student picked, exactly
+    result["recipient"] = recipient_lines(result["recipient"])
+    return {"status": "ok", "letter": result, "words": count_body_words(result)}
 
-if __name__ == "__main__":
-    demo.launch()
+
+@app.post("/api/docx")
+def docx(req: DocxRequest):
+    buf = io.BytesIO()
+    build_docx(checked(req.letter), req.language).save(buf)
+    return Response(buf.getvalue(), media_type=DOCX,
+                    headers={"Content-Disposition": 'attachment; filename="patra-letter.docx"'})
+
+
+app.mount("/static", StaticFiles(directory=STATIC), name="static")

@@ -136,6 +136,13 @@ def render_letter(letter, language="English"):
     return "\n".join(lines)
 
 
+def recipient_lines(text):
+    """'The Principal, ABC School, Dharan' -> one line per part, as in a letter."""
+    if "\n" in text:
+        return text
+    return ",\n".join(part.strip() for part in text.split(",") if part.strip())
+
+
 # ------------------------------------------------------------ generation
 def trim_history(history):
     """Memory window: keep the first message (the facts) + the latest ones."""
@@ -182,3 +189,48 @@ def save_files(text):
         doc.add_paragraph(line)
     doc.save(docx_path)
     return [txt_path, docx_path]
+
+
+def build_docx(letter, language="English"):
+    """A4 Word document laid out as a formal letter (used by the web app)."""
+    from docx import Document
+    from docx.enum.text import WD_ALIGN_PARAGRAPH
+    from docx.oxml.ns import qn
+    from docx.shared import Cm, Pt
+
+    doc = Document()
+    page = doc.sections[0]
+    page.page_width, page.page_height = Cm(21), Cm(29.7)
+    page.left_margin = page.right_margin = page.top_margin = page.bottom_margin = Cm(2.54)
+
+    style = doc.styles["Normal"]
+    style.font.name, style.font.size = "Times New Roman", Pt(12)
+    # Word uses the "cs" font for Devanagari; Nirmala UI ships with Windows.
+    style.element.rPr.rFonts.set(qn("w:cs"), "Nirmala UI")
+    size = style.element.rPr.makeelement(qn("w:szCs"), {qn("w:val"): "24"})
+    style.element.rPr.append(size)
+    style.paragraph_format.space_after = Pt(10)
+    style.paragraph_format.line_spacing = 1.15
+
+    def add(text, align=None, bold=False, after=None):
+        p = doc.add_paragraph()
+        run = p.add_run(text)
+        run.bold = run.font.cs_bold = bold  # cs_* covers Devanagari
+        if align is not None:
+            p.alignment = align
+        if after is not None:
+            p.paragraph_format.space_after = Pt(after)
+
+    label = "विषय:" if language == "Nepali" else "Subject:"
+    if letter["date"]:
+        add(letter["date"], WD_ALIGN_PARAGRAPH.RIGHT)
+    if letter["recipient"]:
+        add(letter["recipient"], after=16)
+    add(f"{label} {letter['subject']}", WD_ALIGN_PARAGRAPH.CENTER, bold=True, after=16)
+    add(letter["salutation"])
+    for paragraph in letter["body"]:
+        add(paragraph)
+    add(letter["closing"], after=0)
+    if letter["sender_name"]:
+        add(letter["sender_name"])
+    return doc

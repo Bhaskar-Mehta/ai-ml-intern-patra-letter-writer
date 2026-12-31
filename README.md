@@ -1,6 +1,8 @@
-# ai-ml-intern-patra-letter-writer
+# Patra (पत्र)
 
-Patra (पत्र): an AI letter and application writer for Nepali students, built with Groq and Gradio. Solo capstone of the Generative AI internship at Code-IT, Dharan, under the mentorship of Anurag Sharma. By Bhaskar Mehta.
+**Live site:** https://patra-green.vercel.app
+
+An AI letter and application writer for Nepali students, in English and Nepali. Solo capstone of the Generative AI internship at Code-IT, Dharan, under the mentorship of Anurag Sharma. By Bhaskar Mehta.
 
 ## Problem statement
 **User:** Nepali school and college students (and first-time job seekers).
@@ -8,23 +10,32 @@ Patra (पत्र): an AI letter and application writer for Nepali students, b
 **Why AI helps:** An LLM can turn a few plain facts into a well-structured letter in the right tone and language in seconds, and can revise it when the student says "make it shorter" or "add my roll number".
 
 ## Features
-- 9 letter types (leave, job, internship, scholarship, complaint, recommendation request, principal application, resignation, other)
-- **User options:** language (English / Nepali), tone (Formal / Very Formal / Polite & Simple), length (Short / Medium / Long)
-- **Conversation memory:** ask for changes ("make it shorter") and the app revises the same letter; it remembers earlier turns (first message + last 8)
-- **Structured output:** the model returns JSON, which the code parses and validates (`utils.py`), retries once if invalid, then renders the letter itself
-- **Missing details** are shown as placeholders and listed ("Fill in before sending")
-- **Guardrails:** refuses forged documents, threats, and meaningless input; ignores instructions hidden inside the details
-- Copy button and download as `.txt` / `.docx`
+- 9 letter types, English or Nepali, 3 tones, 3 lengths
+- **Three short steps** (About, People, Style) with an example for every letter type
+- **Missing details** are marked on the letter, and the student fills them in without another AI call
+- **Edit on the page:** click any part of the letter and type
+- **Change it:** shorter, more polite, simpler words, more detail, translate, or any request in your own words. Every version is kept
+- **Nepali dates:** AD or BS (Bikram Sambat) dates on the letter, up to the end of BS 2086
+- **Copy, Word, print or PDF, email**
+- **My letters:** the last 30 letters are kept in the browser only. Nothing is stored on the server
+- **Structured output:** the model returns JSON, which the code parses and validates (`utils.py`) and retries once if invalid
+- **Guardrails:** refuses forged documents, threats and meaningless input; ignores instructions hidden inside the details
+
+## The interface
+A canvas scene of a Himalayan sunrise sits behind glass panels. The sky gets lighter as the student moves through the steps. While the AI writes, the page folds into a paper plane and circles the mountains, then lands and unfolds. The pause button stops all movement, and the site also follows the device's reduced motion setting.
+
+No front-end framework or build step: plain HTML, CSS and JavaScript in `static/`.
 
 ## How it works
 ```
-user form --> prompts.py (system prompt v5 + user message)
-          --> Groq LLM (JSON mode)
-          --> utils.py: extract_json -> validate_letter (retry once if invalid)
-          --> render_letter -> Gradio output + .txt/.docx
+static/ (browser) --> app.py (FastAPI) --> prompts.py (system prompt v5 + history)
+                                       --> Groq LLM (JSON mode)
+                                       --> utils.py: extract_json -> validate_letter (retry once if invalid)
+                  <-- letter as JSON, shown on the page
 ```
+The browser sends the letter versions back with each change request, so the server keeps no state. That is why it runs on Vercel.
 
-## Setup
+## Run it on your computer
 ```bash
 git clone https://github.com/Bhaskar-Mehta/ai-ml-intern-patra-letter-writer.git
 cd ai-ml-intern-patra-letter-writer
@@ -36,39 +47,55 @@ copy .env.example .env           # Mac/Linux: cp .env.example .env
 Put your free key from https://console.groq.com/keys into `.env`. Never commit `.env`.
 
 ```bash
-python app.py                    # open http://127.0.0.1:7860
+uvicorn app:app --reload         # open http://127.0.0.1:8000
 ```
+
+The first version, built with Gradio, still works:
+```bash
+pip install -r requirements-dev.txt
+python gradio_app.py             # open http://127.0.0.1:7860
+```
+
+## Deploy on Vercel
+1. Import this repository in Vercel. It finds `app.py` by itself, so no settings are needed.
+2. In Settings, Environment Variables, add `GROQ_API_KEY`.
+3. Redeploy. `/api/health` should say `"ready": true`.
 
 ## Testing
 ```bash
-python tests/test_utils.py                 # offline unit tests for parsing/validation (no key needed)
+pip install -r requirements-dev.txt
+python tests/test_utils.py                 # parsing and validation (no key needed)
+python tests/test_api.py                   # web API with a fake model (no key needed)
 python tests/run_tests.py --version v5     # 10 live test cases (4 tricky), needs the key
 ```
-Test cases are in `tests/test_cases.json`: 6 normal and 4 tricky ones (prompt injection, forged medical certificate, meaningless input, threatening letter). Results go to `tests/results_<version>.md`. Prompt history is in `prompt_log.md`.
+Live results go to `tests/results_<version>.md`. Prompt history is in `prompt_log.md`.
 
 ## Project structure
 ```
-app.py            Gradio app (form, memory, refine, downloads)
-prompts.py        all prompts (v1..v5) and message builders
-utils.py          API call, JSON parsing/validation, rendering, files
-data/             example inputs for the app
-tests/            test cases, runner, offline unit tests, results
-prompt_log.md     prompt versions and what changed
-reflection.md     one-page reflection
-requirements.txt
-.env.example      key names only
+app.py                 web app: page, letter API, Word download
+static/                index.html, style.css, app.js, scene.js (animation), dates.js (AD to BS)
+prompts.py             all prompts (v1..v5) and message builders
+utils.py               API call, JSON parsing/validation, rendering, Word file
+gradio_app.py          first version of the app (Gradio)
+data/                  example inputs for the Gradio app
+tests/                 unit tests, API tests, live test cases and runner
+prompt_log.md          prompt versions and what changed
+reflection.md          one-page reflection
+vercel.json            function limits and security headers
+requirements.txt       packages for the web app
+requirements-dev.txt   extra packages for tests and Gradio
+.env.example           key names only
 ```
+
 ## Screenshots
+![Start page](docs/screenshots/web-1-home.webp)
+![Choosing the style](docs/screenshots/web-4-style.webp)
+![Finished letter](docs/screenshots/web-9-ready.webp)
+![Nepali letter](docs/screenshots/web-10-nepali.webp)
 
-### 1. English Letter Generation
+### First version (Gradio)
 ![English Letter](docs/screenshots/app-1.webp)
-
-### 2. Nepali Letter Generation
 ![Nepali Letter](docs/screenshots/app-2.webp)
-
-### 3. Empty Application Form
-![Empty Form](docs/screenshots/app-3.webp)
-
 
 ## Author
 Bhaskar Mehta, Code-IT, Dharan. Mentor: Anurag Sharma.

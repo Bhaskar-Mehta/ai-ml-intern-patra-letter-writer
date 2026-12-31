@@ -1,0 +1,122 @@
+"""Offline tests for the web API. The Groq call is faked, no key needed.
+
+    pip install -r requirements-dev.txt
+    python tests/test_api.py
+"""
+import io
+import json
+import os
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+os.environ["GROQ_API_KEY"] = "test"
+
+from fastapi.testclient import TestClient  # noqa: E402
+
+import app as web  # noqa: E402
+import utils  # noqa: E402
+from prompts import LETTER_TYPES  # noqa: E402
+
+client = TestClient(web.app)
+LETTER = {
+    "status": "ok", "refusal_reason": "", "date": "x", "recipient": "The Principal, ABC School, Dharan",
+    "subject": "Leave", "salutation": "Respected Sir,", "body": ["I was ill.", "Please grant leave."],
+    "closing": "Yours faithfully,", "sender_name": "Ram", "missing_info": [],
+}
+FORM = {"letter_type": "Leave Application (School/College)", "details": "I was ill.", "date": "31 December 2026"}
+seen = []
+
+
+def fake(reply):
+    def call(messages):
+        seen.append(messages)
+        if isinstance(reply, Exception):
+            raise reply
+        return reply if isinstance(reply, str) else json.dumps(reply)
+    utils.call_llm = call
+    seen.clear()
+    web._hits.clear()
+
+
+def test_page_and_files():
+    assert "Patra" in client.get("/").text
+    for f in ("app.js", "dates.js", "style.css", "favicon.svg"):
+        assert client.get(f"/static/{f}").status_code == 200, f
+
+
+def test_letter_types_match_page():
+    js = (ROOT / "static" / "app.js").read_text(encoding="utf-8")
+    assert re.findall(r'\{ value: "([^"]+)"', js) == list(LETTER_TYPES)
+
+
+def test_write():
+    fake(LETTER)
+    r = client.post("/api/letter", json=FORM).json()
+    assert r["status"] == "ok" and r["words"] == 6
+    assert r["letter"]["date"] == "31 December 2026"
+    assert r["letter"]["recipient"] == "The Principal,\nABC School,\nDharan"
+
+
+def test_change_keeps_history():
+    fake(LETTER)
+    body = {**FORM, "versions": [{"letter": LETTER}, {"letter": {**LETTER, "subject": "Sick leave"}, "instruction": "shorter"}],
+            "instruction": "in Nepali", "target_language": "Nepali"}
+    assert client.post("/api/letter", json=body).status_code == 200
+    roles = [m["role"] for m in seen[0]]
+    assert roles == ["system", "user", "assistant", "user", "assistant", "user"]
+    assert "Nepali" in seen[0][-1]["content"] and "Sick leave" in seen[0][-2]["content"]
+
+
+def test_refused():
+    fake({"status": "refused", "refusal_reason": "Forgery."})
+    assert client.post("/api/letter", json=FORM).json() == {"status": "refused", "reason": "Forgery."}
+
+
+def test_bad_requests():
+    fake(LETTER)
+    for bad in ({"details": " "}, {"letter_type": "Poem"}, {"details": "x" * 2001}, {"language": "French"},
+                {"versions": [{"letter": LETTER}]}, {"versions": [{"letter": {"subject": "x"}}], "instruction": "y"}):
+        assert client.post("/api/letter", json={**FORM, **bad}).status_code == 422, bad
+    assert not seen
+
+
+def test_errors_are_plain():
+    fake("not json")
+    assert client.post("/api/letter", json=FORM).status_code == 502
+    fake(RuntimeError("secret detail"))
+    r = client.post("/api/letter", json=FORM)
+    assert r.status_code == 502 and "secret" not in r.text
+
+
+def test_rate_limit():
+    fake(LETTER)
+    codes = [client.post("/api/letter", json=FORM).status_code for _ in range(web.RATE_LIMIT + 1)]
+    assert codes[-1] == 429 and set(codes[:-1]) == {200}
+
+
+def test_missing_key():
+    fake(LETTER)
+    del os.environ["GROQ_API_KEY"]
+    try:
+        assert client.post("/api/letter", json=FORM).status_code == 503
+        assert client.get("/api/health").json()["ready"] is False
+    finally:
+        os.environ["GROQ_API_KEY"] = "test"
+
+
+def test_docx():
+    from docx import Document
+    r = client.post("/api/docx", json={"letter": {**LETTER, "subject": "बिदा"}, "language": "Nepali"})
+    text = "\n".join(p.text for p in Document(io.BytesIO(r.content)).paragraphs)
+    assert r.status_code == 200 and "विषय: बिदा" in text and text.endswith("Ram")
+
+
+if __name__ == "__main__":
+    fns = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
+    for fn in fns:
+        fn()
+        print("ok  ", fn.__name__)
+    print(f"\n{len(fns)} tests passed")
