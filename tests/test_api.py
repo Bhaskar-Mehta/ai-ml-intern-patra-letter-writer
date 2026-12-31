@@ -43,7 +43,7 @@ def fake(reply):
 
 def test_page_and_files():
     assert "Patra" in client.get("/").text
-    for f in ("app.js", "dates.js", "style.css", "favicon.svg"):
+    for f in ("app.js", "dates.js", "scene.js", "style.css", "scene.css", "favicon.svg"):
         assert client.get(f"/static/{f}").status_code == 200, f
 
 

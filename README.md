@@ -22,9 +22,9 @@ An AI letter and application writer for Nepali students, in English and Nepali. 
 - **Guardrails:** refuses forged documents, threats and meaningless input; ignores instructions hidden inside the details
 
 ## The interface
-A canvas scene of a Himalayan sunrise sits behind glass panels. The sky gets lighter as the student moves through the steps. While the AI writes, the page folds into a paper plane and circles the mountains, then lands and unfolds. The pause button stops all movement, and the site also follows the device's reduced motion setting.
+A real photo of Everest sits behind glass panels. Its skyline and foreground were traced, so three.js can place the sky, peaks, valley and rocks at different distances and move a camera through them. The पत्र in the sky is a solid 3D shape. The light goes from dusk to day, and the camera flies closer, as the student moves through the steps. While the AI writes, the page folds into a 3D paper plane and circles the mountains, then lands and unfolds. Without WebGL, the plain photo is shown. The pause button stops all movement, and the site also follows the device's reduced motion setting.
 
-No front-end framework or build step: plain HTML, CSS and JavaScript in `static/`.
+Plain HTML, CSS and JavaScript in `static/`, with three.js for the 3D scene.
 
 ## How it works
 ```
@@ -47,6 +47,7 @@ copy .env.example .env           # Mac/Linux: cp .env.example .env
 Put your free key from https://console.groq.com/keys into `.env`. Never commit `.env`.
 
 ```bash
+python build.py                  # once: downloads the photo and three.js
 uvicorn app:app --reload         # open http://127.0.0.1:8000
 ```
 
@@ -73,7 +74,9 @@ Live results go to `tests/results_<version>.md`. Prompt history is in `prompt_lo
 ## Project structure
 ```
 app.py                 web app: page, letter API, Word download
-static/                index.html, style.css, app.js, scene.js (animation), dates.js (AD to BS)
+static/                index.html, style.css, app.js, dates.js (AD to BS)
+                       scene.js + scene.css (3D photo scene)
+build.py               downloads the photo and three.js (Vercel runs it too)
 prompts.py             all prompts (v1..v5) and message builders
 utils.py               API call, JSON parsing/validation, rendering, Word file
 gradio_app.py          first version of the app (Gradio)
@@ -89,13 +92,19 @@ requirements-dev.txt   extra packages for tests and Gradio
 
 ## Screenshots
 ![Start page](docs/screenshots/web-1-home.webp)
-![Choosing the style](docs/screenshots/web-4-style.webp)
-![Finished letter](docs/screenshots/web-9-ready.webp)
-![Nepali letter](docs/screenshots/web-10-nepali.webp)
+![Choosing the style](docs/screenshots/web-2-style.webp)
+![The paper plane while the AI writes](docs/screenshots/web-3-writing.webp)
+![Finished letter](docs/screenshots/web-4-letter.webp)
+![Nepali letter](docs/screenshots/web-5-nepali.webp)
 
 ### First version (Gradio)
 ![English Letter](docs/screenshots/app-1.webp)
 ![Nepali Letter](docs/screenshots/app-2.webp)
+
+## Credits
+- Photo: [Sunset view of Everest](https://commons.wikimedia.org/wiki/File:Sunset_view_of_Everest.jpg) by Nir B. Gurung, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), with colours and depth added
+- 3D: [three.js](https://threejs.org) (MIT)
+- Fonts: Mukta, Martel and Anek Latin (SIL Open Font License)
 
 ## Author
 Bhaskar Mehta, Code-IT, Dharan. Mentor: Anurag Sharma.

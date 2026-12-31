@@ -5,3 +5,4 @@ venv/
 .venv/
 .gradio/
 .vercel/
+static/everest*.jpg

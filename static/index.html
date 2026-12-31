@@ -5,18 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Patra: formal letters for Nepali students</title>
 <meta name="description" content="Write a leave application, scholarship letter, job application or complaint in English or Nepali. Free for students.">
-<meta name="theme-color" content="#081a38">
+<meta name="theme-color" content="#1d1c46">
 <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Devanagari:wght@400..800&family=Martel:wght@400;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Latin:wght@400..800&family=Martel:wght@400;700&family=Mukta:wght@400;600;700&display=swap">
 <link rel="stylesheet" href="/static/style.css">
+<link rel="stylesheet" href="/static/scene.css">
 </head>
 <body data-view="home">
 <canvas id="scene" aria-hidden="true"></canvas>
 
+<svg class="defs" width="0" height="0" aria-hidden="true"><defs><path id="patra" d="M461 -538H861V-368L831 -395Q790 -432 754 -445Q718 -458 676 -458Q595 -458 531 -412L592 -299Q615 -316 644 -327Q672 -338 702 -338Q728 -338 749 -328Q770 -317 793 -299L829 -271L581 -137L650 -27L861 -174V0H997V-538H1075V-642H-10V-538H40V-355Q40 -309 55 -277Q70 -245 96 -224Q121 -204 154 -195Q188 -186 226 -186Q264 -186 290 -193Q315 -200 323 -206V0H461V-538ZM199 -309Q178 -325 178 -362V-538H323V-318Q313 -308 295 -300Q277 -293 249 -293Q220 -293 199 -309Z"/></defs></svg>
+
 <header class="nav">
-  <button type="button" class="pill brand" id="go-home" aria-label="Patra, start page"><span lang="ne">पत्र</span> Patra</button>
+  <button type="button" class="pill brand" id="go-home" aria-label="Patra, start page"><svg viewBox="-10 -642 1085 642" aria-hidden="true"><use href="#patra"/></svg>Patra</button>
   <div class="nav-right">
     <button type="button" class="pill round" id="motion" aria-label="Pause motion" title="Pause motion"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="pause" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/><path class="play" d="M8 5l11 7-11 7z"/></svg></button>
     <button type="button" class="pill" id="open-saved">My letters <span id="saved-count"></span></button>
@@ -25,9 +28,11 @@
 
 <main>
   <section class="home" id="home">
+    <svg class="flat" viewBox="-10 -642 1085 642" aria-hidden="true"><use href="#patra"/></svg>
     <h1>What do you need to write?</h1>
     <p class="lead">Pick one. Patra writes the formal letter in English or Nepali, and you check it and send it.</p>
     <div class="dock glass" id="types"></div>
+    <p class="credit">Everest at sunset. Photo by <a href="https://commons.wikimedia.org/wiki/File:Sunset_view_of_Everest.jpg" rel="noreferrer">Nir B. Gurung</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/" rel="noreferrer">CC BY-SA 4.0</a>, colours and depth added.</p>
   </section>
 
   <section class="studio" id="studio" hidden>

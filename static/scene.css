@@ -1,0 +1,22 @@
+/* The photo behind the glass, and the fonts that go with it.
+   Anek Latin has no Devanagari, so Nepali text uses Mukta, which draws
+   joined letters such as त्र in the standard way. */
+:root { --ui: "Anek Latin", "Mukta", "Noto Sans Devanagari", "Nirmala UI", system-ui, sans-serif; }
+html { background: #1d1c46 url("/static/everest.jpg") 55% 60% / cover no-repeat fixed; }
+#scene { opacity: 0; transition: opacity 1.2s; }
+.scene-ready #scene { opacity: 1; }
+
+.defs { position: absolute; }
+.brand { display: flex; align-items: center; gap: .55rem; }
+.brand svg { height: 1.05rem; width: auto; fill: var(--sun); }
+
+/* flat letters until the 3D ones are ready, or where 3D is not available */
+.flat { position: absolute; top: 10vh; left: 50%; translate: -50% 0; width: min(40vw, 51vh); fill: #fff1da; filter: drop-shadow(0 12px 30px rgb(8 6 34 / .6)); transition: opacity .8s; }
+.scene-ready .flat { opacity: 0; }
+.home { position: relative; }
+.credit { margin-top: .8rem; font-size: .875rem; color: #dfe5f5; text-shadow: 0 1px 8px rgb(4 6 24 / .95); }
+.credit a { color: inherit; }
+
+@media (max-width: 75rem) { .flat { width: min(60vw, 50vh); } }
+@media (max-width: 40rem) { .flat { width: 70vw; top: 12vh; } .home { padding-bottom: .6rem; } .credit { margin-top: .55rem; } html { background-size: auto 100%; background-image: url("/static/everest-small.jpg"); } }
+@media print { html { background: #fff; } .credit { display: none; } }
